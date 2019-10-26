@@ -33,3 +33,24 @@ func TestSubsidyAndSupply(t *testing.T) {
 	assert.Zero(t, Subsidy(210000*64))
 	assert.True(t, Supply(10000000) < 21000000*satsPerBTC)
 }
+
+func TestCohortMove(t *testing.T) {
+	var c Cohorts
+	c.Move(0, 15e8)
+	assert.Equal(t, [CountCohorts]int64{1, 1, 1, 1, 1, 0, 0, 0}, c.Counts)
+	assert.Equal(t, Sats(15e8), c.Supply[5])
+
+	c.Move(15e8, 5e6)
+	assert.Equal(t, [CountCohorts]int64{1, 1, 0, 0, 0, 0, 0, 0}, c.Counts)
+	assert.Zero(t, c.Supply[5])
+	assert.Equal(t, Sats(5e6), c.Supply[2])
+
+	c.Move(5e6, 0)
+	assert.Equal(t, Cohorts{}, c)
+}
+
+func TestCohortEdges(t *testing.T) {
+	assert.Equal(t, 0, supplyBand(99999))
+	assert.Equal(t, 1, supplyBand(100000))
+	assert.Equal(t, 9, supplyBand(1e13))
+}
