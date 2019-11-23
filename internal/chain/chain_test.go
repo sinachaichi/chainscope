@@ -2,6 +2,7 @@ package chain
 
 import (
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
@@ -53,4 +54,43 @@ func TestCohortEdges(t *testing.T) {
 	assert.Equal(t, 0, supplyBand(99999))
 	assert.Equal(t, 1, supplyBand(100000))
 	assert.Equal(t, 9, supplyBand(1e13))
+}
+
+func TestProcess(t *testing.T) {
+	now := time.Date(2020, 5, 12, 0, 0, 0, 0, time.UTC)
+	prev := Block{Height: 630000, Time: now.Add(-10 * time.Minute), RealizedCap: dec("1000000")}
+	prev.Cohorts.Move(0, 20e8)
+
+	raw := RawBlock{Height: 630001, Time: now, Price: dec("10000"), Txs: []Tx{
+		{Coinbase: true, Outputs: []Output{{"miner", 626e6}, {"", 0}}},
+		{Fees: 1e6, Inputs: []Input{{Output{"alice", 20e8}, now.AddDate(0, 0, -10), dec("8000")}},
+			Outputs: []Output{{"bob", 12e8}, {"alice", 799e6}}},
+	}}
+	deltas := raw.Deltas()
+	for i := range deltas {
+		if deltas[i].Address == "alice" {
+			deltas[i].Before = 20e8
+		} else {
+			deltas[i].New = true
+		}
+	}
+	b := Process(prev, raw, deltas)
+
+	assert.Equal(t, int64(600), b.Interval)
+	assert.Equal(t, 2, b.TxCount)
+	assert.Equal(t, Sats(626e6), b.Reward)
+	assert.Equal(t, Sats(625e6), b.Issued)
+	assert.Equal(t, []string{"alice"}, b.Senders)
+	assert.Equal(t, []string{"alice", "bob", "miner"}, b.Receivers)
+	assert.Equal(t, 3, b.ActiveCount)
+	assert.Equal(t, 2, b.NewAddresses)
+	assert.Equal(t, 1, b.LargeTxCount)
+	// 26.25 BTC created at 10000, 20 BTC removed at 8000.
+	eq(t, "1102500", b.RealizedCap)
+	eq(t, "62500", b.ThermoCap)
+	eq(t, "40000", b.RealizedProfit)
+	eq(t, "0", b.RealizedLoss)
+	eq(t, "200", b.CoinDays)
+	assert.Equal(t, int64(3), b.Cohorts.Counts[0])
+	assert.Equal(t, int64(1), b.Cohorts.Counts[4])
 }
