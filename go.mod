@@ -5,6 +5,7 @@ go 1.13
 require (
 	github.com/hashicorp/golang-lru v0.5.3
 	github.com/jackc/pgx/v4 v4.0.1
+	github.com/prometheus/client_golang v1.2.1
 	github.com/shopspring/decimal v1.1.0
 	github.com/stretchr/testify v1.4.0
 	go.uber.org/zap v1.10.0
