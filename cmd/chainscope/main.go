@@ -34,6 +34,8 @@ var commands = map[string]command{
 	"sync":     {"follow the chain and build the series", syncChain},
 	"migrate":  {"create or update the database schema", migrate},
 	"baseline": {"start from a known block instead of genesis", baseline},
+	"backfill": {"load history from the Glassnode API", backfill},
+	"import":   {"load history from a Glassnode CSV file", importCSV},
 }
 
 func main() {
