@@ -36,6 +36,8 @@ var commands = map[string]command{
 	"baseline": {"start from a known block instead of genesis", baseline},
 	"backfill": {"load history from the Glassnode API", backfill},
 	"import":   {"load history from a Glassnode CSV file", importCSV},
+	"tags":     {"replace the tagged wallets from a CSV file", tags},
+	"key":      {"create or revoke an API key", key},
 }
 
 func main() {

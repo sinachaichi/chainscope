@@ -63,4 +63,17 @@ var migrations = []string{
 		frame     text PRIMARY KEY,
 		next_time timestamptz NOT NULL
 	);`,
+
+	`CREATE TABLE api_keys (
+		id         bigserial PRIMARY KEY,
+		name       text NOT NULL,
+		key_hash   bytea NOT NULL UNIQUE,
+		created_at timestamptz NOT NULL DEFAULT now(),
+		revoked_at timestamptz
+	);`,
+
+	`CREATE TABLE wallet_tags (
+		address text PRIMARY KEY,
+		tag     text NOT NULL
+	);`,
 }
