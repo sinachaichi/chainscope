@@ -31,6 +31,7 @@ type command struct {
 }
 
 var commands = map[string]command{
+	"serve":    {"run the HTTP API", serve},
 	"sync":     {"follow the chain and build the series", syncChain},
 	"migrate":  {"create or update the database schema", migrate},
 	"baseline": {"start from a known block instead of genesis", baseline},
