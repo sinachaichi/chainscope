@@ -50,6 +50,8 @@ func (s *Server) Handler() http.Handler {
 
 	r.Get("/healthz", s.health)
 	r.Method(http.MethodGet, "/metrics", promhttp.Handler())
+	r.Get("/docs", docsPage)
+	r.Get("/openapi.json", openAPI)
 
 	r.Route("/bitcoin/api", func(r chi.Router) {
 		r.Get("/metrics", listMetrics)
