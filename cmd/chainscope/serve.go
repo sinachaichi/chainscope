@@ -9,14 +9,23 @@ import (
 
 	"github.com/sinachaichi/chainscope/internal/api"
 	"github.com/sinachaichi/chainscope/internal/blockbook"
+	"github.com/sinachaichi/chainscope/internal/stream"
 )
 
 func serve(ctx context.Context, a *app, _ []string) error {
+	bus, err := stream.OpenBus(a.cfg.RedisURL)
+	if err != nil {
+		return err
+	}
+	defer bus.Close()
 	origins := api.Origins(a.cfg.AllowedOrigins)
+	hub := stream.NewHub(origins.Allowed)
+	go bus.Listen(ctx, hub.Broadcast)
 
 	s := &api.Server{
 		Store:   a.store,
 		Node:    blockbook.NewClient(a.cfg.BlockbookURL, a.cfg.BlockbookLimit),
+		Socket:  hub,
 		Origins: origins,
 		Log:     a.log,
 		Now:     time.Now,
@@ -35,6 +44,7 @@ func serve(ctx context.Context, a *app, _ []string) error {
 		return err
 	case <-ctx.Done():
 	}
+	hub.Close()
 	grace, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	return srv.Shutdown(grace)

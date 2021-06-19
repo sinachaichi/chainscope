@@ -10,6 +10,8 @@ import (
 
 	"github.com/go-chi/chi"
 	"github.com/shopspring/decimal"
+
+	"github.com/sinachaichi/chainscope/internal/stream"
 )
 
 // safeID matches heights, hashes and addresses, but no path or query.
@@ -57,8 +59,6 @@ func (s *Server) fetch(w http.ResponseWriter, r *http.Request, param, path strin
 	}
 	return body, true
 }
-
-const unknownWallet = "Unknown wallet"
 
 type balanceItem struct {
 	Time     int64           `json:"time"`
@@ -141,7 +141,7 @@ func (s *Server) wallet(w http.ResponseWriter, r *http.Request) {
 	}
 	tag, known := tags[addr]
 	if !known {
-		tag = unknownWallet
+		tag = stream.UnknownWallet
 	}
 	writeJSON(w, http.StatusOK, map[string]interface{}{"address": addr, "isWhale": known, "tag": tag})
 }

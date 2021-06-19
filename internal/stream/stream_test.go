@@ -3,8 +3,14 @@ package stream
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/alicebob/miniredis/v2"
+	"github.com/gorilla/websocket"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -65,4 +71,48 @@ func TestRelayFiltersTransactions(t *testing.T) {
 	assert.Equal(t, "block_list", block["command"])
 	assert.NotContains(t, block, "from")
 	assert.Error(t, r.handle(context.Background(), []byte(`{"id":"1","data":{"error":{"message":"no"}}}`)))
+}
+
+func TestBusToClient(t *testing.T) {
+	mr, err := miniredis.Run()
+	require.NoError(t, err)
+	defer mr.Close()
+	bus, err := OpenBus("redis://" + mr.Addr() + "/0")
+	require.NoError(t, err)
+	defer bus.Close()
+
+	hub := NewHub(func(*http.Request) bool { return true })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go bus.Listen(ctx, hub.Broadcast)
+
+	srv := httptest.NewServer(hub)
+	defer srv.Close()
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+	require.NoError(t, err)
+	defer conn.Close()
+	require.NoError(t, conn.WriteJSON(map[string]string{"method": "subscribeNewBlock"}))
+
+	// Subscriptions are asynchronous, so publish until one arrives.
+	go func() {
+		for ctx.Err() == nil {
+			_ = bus.Publish(ctx, Tickers, []byte("ticker"))
+			_ = bus.Publish(ctx, Blocks, []byte("block"))
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	_, msg, err := conn.ReadMessage()
+	require.NoError(t, err)
+	assert.Equal(t, "block", string(msg))
+}
+
+func TestSlowClientIsDropped(t *testing.T) {
+	hub := NewHub(nil)
+	c := &client{send: make(chan []byte, 1)}
+	hub.clients[c] = map[Topic]bool{Blocks: true}
+	hub.Broadcast(Blocks, nil)
+	assert.Len(t, hub.clients, 1)
+	hub.Broadcast(Blocks, nil)
+	assert.Empty(t, hub.clients)
 }

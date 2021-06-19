@@ -31,7 +31,7 @@ type command struct {
 }
 
 var commands = map[string]command{
-	"serve":    {"run the HTTP API", serve},
+	"serve":    {"run the HTTP and WebSocket API", serve},
 	"sync":     {"follow the chain and build the series", syncChain},
 	"relay":    {"send live node events to Redis", relay},
 	"migrate":  {"create or update the database schema", migrate},

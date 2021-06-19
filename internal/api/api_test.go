@@ -63,7 +63,7 @@ func (f *fakeNode) Raw(_ context.Context, path string, _ url.Values) (json.RawMe
 
 func setup() (*fakeStore, *fakeNode, http.Handler) {
 	st, node := &fakeStore{}, &fakeNode{}
-	s := &Server{Store: st, Node: node, Origins: Origins{"https://app.test"},
+	s := &Server{Store: st, Node: node, Socket: http.NotFoundHandler(), Origins: Origins{"https://app.test"},
 		Log: zap.NewNop(), Now: func() time.Time { return now }}
 	return st, node, s.Handler()
 }

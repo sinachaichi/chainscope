@@ -1,4 +1,4 @@
-// Package api serves the public HTTP interface.
+// Package api serves the public HTTP and WebSocket interface.
 package api
 
 import (
@@ -38,6 +38,7 @@ type Node interface {
 type Server struct {
 	Store   Store
 	Node    Node
+	Socket  http.Handler
 	Origins Origins
 	Log     *zap.Logger
 	Now     func() time.Time
@@ -52,6 +53,7 @@ func (s *Server) Handler() http.Handler {
 	r.Method(http.MethodGet, "/metrics", promhttp.Handler())
 	r.Get("/docs", docsPage)
 	r.Get("/openapi.json", openAPI)
+	r.Method(http.MethodGet, "/ws/", s.Socket)
 
 	r.Route("/bitcoin/api", func(r chi.Router) {
 		r.Get("/metrics", listMetrics)
