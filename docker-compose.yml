@@ -1,0 +1,50 @@
+version: "3.8"
+
+x-app: &app
+  build: .
+  restart: unless-stopped
+  environment:
+    DATABASE_URL: postgres://chainscope:chainscope@postgres:5432/chainscope
+    REDIS_URL: redis://redis:6379/1
+    BLOCKBOOK_URL: ${BLOCKBOOK_URL:-http://host.docker.internal:9130}
+    BLOCKBOOK_WS_URL: ${BLOCKBOOK_WS_URL:-ws://host.docker.internal:9130/websocket}
+    GLASSNODE_API_KEY: ${GLASSNODE_API_KEY:-}
+  extra_hosts:
+    - host.docker.internal:host-gateway
+  depends_on:
+    - postgres
+    - redis
+
+services:
+  postgres:
+    image: postgres:13.3-alpine
+    environment:
+      POSTGRES_USER: chainscope
+      POSTGRES_PASSWORD: chainscope
+    volumes:
+      - postgres:/var/lib/postgresql/data
+
+  redis:
+    image: redis:6.2.4-alpine
+
+  migrate:
+    <<: *app
+    restart: on-failure
+    command: migrate
+
+  api:
+    <<: *app
+    command: serve
+    ports:
+      - "7070:7070"
+
+  sync:
+    <<: *app
+    command: sync
+
+  relay:
+    <<: *app
+    command: relay
+
+volumes:
+  postgres:

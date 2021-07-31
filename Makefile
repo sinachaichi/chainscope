@@ -1,4 +1,4 @@
-.PHONY: build test race
+.PHONY: build test race up down
 
 build:
 	go build -trimpath -o bin/chainscope ./cmd/chainscope
@@ -9,3 +9,9 @@ test:
 
 race:
 	go test -race ./...
+
+up:
+	docker-compose up -d --build
+
+down:
+	docker-compose down
