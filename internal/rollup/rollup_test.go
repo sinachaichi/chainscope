@@ -91,7 +91,9 @@ func run(t *testing.T, m *memStore) {
 
 var day = time.Date(2021, 10, 18, 0, 0, 0, 0, time.UTC)
 
-func at(h, m int) time.Time { return day.Add(time.Duration(h)*time.Hour + time.Duration(m)*time.Minute) }
+func at(h, m int) time.Time {
+	return day.Add(time.Duration(h)*time.Hour + time.Duration(m)*time.Minute)
+}
 
 func TestBucketsDoNotOverlap(t *testing.T) {
 	one := decimal.New(1, 0)
