@@ -1,4 +1,4 @@
-.PHONY: build test race up down
+.PHONY: build test race lint up down
 
 build:
 	go build -trimpath -o bin/chainscope ./cmd/chainscope
@@ -9,6 +9,9 @@ test:
 
 race:
 	go test -race ./...
+
+lint:
+	golangci-lint run
 
 up:
 	docker-compose up -d --build

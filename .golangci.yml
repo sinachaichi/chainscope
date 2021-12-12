@@ -1,0 +1,12 @@
+linters:
+  enable:
+    - bodyclose
+    - errorlint
+    - gofmt
+    - goimports
+    - misspell
+    - revive
+    - unconvert
+linters-settings:
+  goimports:
+    local-prefixes: github.com/sinachaichi/chainscope
