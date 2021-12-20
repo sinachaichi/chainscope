@@ -46,8 +46,8 @@ func (q Query) sql() (string, []interface{}) {
 // Series reads a stored series.
 func (s *Store) Series(ctx context.Context, f metric.Frame, name string, q Query) ([]Point, error) {
 	where, args := q.sql()
-	rows, err := s.db.Query(ctx, `SELECT time, value FROM series WHERE frame = $4 AND metric = $5 AND `+where,
-		append(args, string(f), name)...)
+	rows, err := s.db.Query(ctx, `SELECT time, value FROM series WHERE frame = $4 AND metric = $5 AND asset = $6 AND `+where,
+		append(args, string(f), name, string(s.asset))...)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,11 @@ func (s *Store) Series(ctx context.Context, f metric.Frame, name string, q Query
 }
 
 // BlockSeries computes a metric with one point per block.
-func (s *Store) BlockSeries(ctx context.Context, m metric.Metric, q Query) ([]Point, error) {
+func (s *Store) BlockSeries(ctx context.Context, name string, q Query) ([]Point, error) {
+	m, ok := metric.Find(name)
+	if !ok {
+		return nil, ErrNotFound
+	}
 	where, args := q.sql()
 	blocks, err := s.blocks(ctx, `WHERE `+where, args...)
 	if err != nil {
@@ -85,7 +89,7 @@ func (s *Store) Average(ctx context.Context, f metric.Frame, name string, from, 
 	var avg decimal.Decimal
 	var n int64
 	err := s.db.QueryRow(ctx, `SELECT coalesce(avg(value), 0), count(*) FROM series
-		WHERE frame = $1 AND metric = $2 AND time >= $3 AND time < $4`, string(f), name, from, to).Scan(&avg, &n)
+		WHERE frame = $1 AND metric = $2 AND time >= $3 AND time < $4 AND asset = $5`, string(f), name, from, to, string(s.asset)).Scan(&avg, &n)
 	return avg, n, err
 }
 
@@ -103,14 +107,14 @@ func (s *Store) SaveBucket(ctx context.Context, f metric.Frame, at time.Time, va
 	}
 	return s.inTx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO series (frame, metric, time, value, source)
-			SELECT $1, m, $2, v::numeric, $5 FROM unnest($3::text[], $4::text[]) AS t (m, v)
-			ON CONFLICT (frame, metric, time) DO UPDATE SET value = excluded.value, source = excluded.source`,
-			string(f), at, names, vals, SourceNode); err != nil {
+			INSERT INTO series (asset, frame, metric, time, value, source)
+			SELECT $6, $1, m, $2, v::numeric, $5 FROM unnest($3::text[], $4::text[]) AS t (m, v)
+			ON CONFLICT (asset, frame, metric, time) DO UPDATE SET value = excluded.value, source = excluded.source`,
+			string(f), at, names, vals, SourceNode, string(s.asset)); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO rollup_state VALUES ($1, $2)
-			ON CONFLICT (frame) DO UPDATE SET next_time = excluded.next_time`, string(f), at.Add(f.Length()))
+		_, err := tx.Exec(ctx, `INSERT INTO rollup_state (asset, frame, next_time) VALUES ($3, $1, $2)
+			ON CONFLICT (asset, frame) DO UPDATE SET next_time = excluded.next_time`, string(f), at.Add(f.Length()), string(s.asset))
 		return err
 	})
 }
@@ -118,8 +122,20 @@ func (s *Store) SaveBucket(ctx context.Context, f metric.Frame, at time.Time, va
 // NextBucket returns the next bucket to compute for a frame.
 func (s *Store) NextBucket(ctx context.Context, f metric.Frame) (time.Time, error) {
 	var t time.Time
-	err := s.db.QueryRow(ctx, `SELECT next_time FROM rollup_state WHERE frame = $1`, string(f)).Scan(&t)
+	err := s.db.QueryRow(ctx, `SELECT next_time FROM rollup_state WHERE frame = $1 AND asset = $2`,
+		string(f), string(s.asset)).Scan(&t)
 	return t.UTC(), notFound(err)
+}
+
+// reopenBuckets makes the buckets that hold t be computed again.
+func (s *Store) reopenBuckets(ctx context.Context, tx pgx.Tx, t time.Time) error {
+	for _, f := range metric.Rolled {
+		if _, err := tx.Exec(ctx, `UPDATE rollup_state SET next_time = least(next_time, $3)
+			WHERE asset = $1 AND frame = $2`, string(s.asset), string(f), f.Start(t)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Import stores external history. Values computed from the chain always win.
@@ -136,10 +152,10 @@ func (s *Store) Import(ctx context.Context, f metric.Frame, name, source string,
 			times[i], vals[i] = p.Time, p.Value.String()
 		}
 		tag, err := s.db.Exec(ctx, `
-			INSERT INTO series (frame, metric, time, value, source)
-			SELECT $1, $2, t, v::numeric, $5 FROM unnest($3::timestamptz[], $4::text[]) AS x (t, v)
-			ON CONFLICT (frame, metric, time) DO UPDATE SET value = excluded.value, source = excluded.source
-			WHERE series.source <> $6`, string(f), name, times, vals, source, SourceNode)
+			INSERT INTO series (asset, frame, metric, time, value, source)
+			SELECT $7, $1, $2, t, v::numeric, $5 FROM unnest($3::timestamptz[], $4::text[]) AS x (t, v)
+			ON CONFLICT (asset, frame, metric, time) DO UPDATE SET value = excluded.value, source = excluded.source
+			WHERE series.source <> $6`, string(f), name, times, vals, source, SourceNode, string(s.asset))
 		if err != nil {
 			return total, err
 		}
@@ -153,9 +169,9 @@ func (s *Store) Import(ctx context.Context, f metric.Frame, name, source string,
 func (s *Store) PriceNear(ctx context.Context, t time.Time) (decimal.Decimal, error) {
 	var p decimal.Decimal
 	err := s.db.QueryRow(ctx, `SELECT value FROM series
-		WHERE frame = ANY($1) AND metric = 'price' AND time <= $2 AND time > $3
+		WHERE frame = ANY($1) AND metric = 'price' AND time <= $2 AND time > $3 AND asset = $4
 		ORDER BY time DESC LIMIT 1`,
 		[]string{string(metric.FrameHour), string(metric.FrameFourHour), string(metric.FrameDay)},
-		t, t.Add(-48*time.Hour)).Scan(&p)
+		t, t.Add(-48*time.Hour), string(s.asset)).Scan(&p)
 	return p, notFound(err)
 }

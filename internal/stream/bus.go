@@ -24,19 +24,20 @@ func (b *Bus) Close() error { return b.rdb.Close() }
 // Ping checks the connection.
 func (b *Bus) Ping(ctx context.Context) error { return b.rdb.Ping(ctx).Err() }
 
-// Publish sends msg to the channel of its topic.
-func (b *Bus) Publish(ctx context.Context, topic Topic, msg []byte) error {
-	return b.rdb.Publish(ctx, channels[topic], msg).Err()
+// Publish sends msg to the channel of its feed.
+func (b *Bus) Publish(ctx context.Context, feed Feed, msg []byte) error {
+	return b.rdb.Publish(ctx, channels[feed], msg).Err()
 }
 
 // Listen passes every message to fn until ctx ends. The client reconnects by itself.
-func (b *Bus) Listen(ctx context.Context, fn func(Topic, []byte)) {
-	sub := b.rdb.PSubscribe(ctx, channelPattern)
-	defer sub.Close()
-	topics := make(map[string]Topic, len(channels))
-	for t, c := range channels {
-		topics[c] = t
+func (b *Bus) Listen(ctx context.Context, fn func(Feed, []byte)) {
+	names := make([]string, 0, len(channels))
+	feeds := make(map[string]Feed, len(channels))
+	for f, c := range channels {
+		names, feeds[c] = append(names, c), f
 	}
+	sub := b.rdb.Subscribe(ctx, names...)
+	defer sub.Close()
 	ch := sub.Channel()
 	for {
 		select {
@@ -46,9 +47,7 @@ func (b *Bus) Listen(ctx context.Context, fn func(Topic, []byte)) {
 			if !ok {
 				return
 			}
-			if t, known := topics[m.Channel]; known {
-				fn(t, []byte(m.Payload))
-			}
+			fn(feeds[m.Channel], []byte(m.Payload))
 		}
 	}
 }

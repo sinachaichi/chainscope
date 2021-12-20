@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 
 	"github.com/shopspring/decimal"
+
+	"github.com/sinachaichi/chainscope/internal/metric"
 )
 
 // Topic is a kind of event. The value is the command name in messages.
@@ -20,12 +22,20 @@ const (
 	Blocks       Topic = "block_list"
 )
 
-const channelPattern = "bit.*"
+// Feed is one topic of one asset.
+type Feed struct {
+	Asset metric.Asset
+	Topic Topic
+}
 
-var channels = map[Topic]string{
-	Tickers:      "bit.tickers",
-	Transactions: "bit.transactions",
-	Blocks:       "bit.blocks",
+// channels maps each feed to its Redis channel.
+var channels = map[Feed]string{
+	{metric.Bitcoin, Tickers}:       "bit.tickers",
+	{metric.Bitcoin, Transactions}:  "bit.transactions",
+	{metric.Bitcoin, Blocks}:        "bit.blocks",
+	{metric.Ethereum, Tickers}:      "eth.tickers",
+	{metric.Ethereum, Transactions}: "eth.transactions",
+	{metric.Ethereum, Blocks}:       "eth.blocks",
 }
 
 // UnknownWallet names an address without a tag.
@@ -33,6 +43,7 @@ const UnknownWallet = "Unknown wallet"
 
 // Message is what a client receives.
 type Message struct {
+	Asset     metric.Asset    `json:"asset"`
 	Command   Topic           `json:"command"`
 	Status    int             `json:"status_code"`
 	Timestamp int64           `json:"timestamp"`

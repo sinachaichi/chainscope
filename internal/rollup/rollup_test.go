@@ -86,7 +86,7 @@ func run(t *testing.T, m *memStore) {
 	t.Helper()
 	m.next = map[metric.Frame]time.Time{}
 	m.saved = map[metric.Frame]map[time.Time]map[string]string{}
-	require.NoError(t, (&Runner{Store: m, Lag: time.Hour, Log: zap.NewNop()}).Run(context.Background()))
+	require.NoError(t, (&Runner{Store: m, Chain: Bitcoin{m}, Lag: time.Hour, Log: zap.NewNop()}).Run(context.Background()))
 }
 
 var day = time.Date(2021, 10, 18, 0, 0, 0, 0, time.UTC)

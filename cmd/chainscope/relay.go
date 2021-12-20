@@ -5,6 +5,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
+	"github.com/sinachaichi/chainscope/internal/metric"
 	"github.com/sinachaichi/chainscope/internal/stream"
 )
 
@@ -18,6 +19,6 @@ func relay(ctx context.Context, a *app, _ []string) error {
 		return err
 	}
 	defer bus.Close()
-	r := &stream.Relay{URL: a.cfg.BlockbookWSURL, Tags: a.store, Bus: bus, WhaleMin: min, Log: a.log}
+	r := &stream.Relay{Asset: metric.Bitcoin, Decimals: 8, URL: a.cfg.BlockbookWSURL, Tags: a.store, Bus: bus, WhaleMin: min, Log: a.log}
 	return r.Run(ctx)
 }

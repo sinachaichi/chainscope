@@ -17,44 +17,44 @@ import (
 // safeID matches heights, hashes and addresses, but no path or query.
 var safeID = regexp.MustCompile(`^[0-9A-Za-z]{1,100}$`)
 
-func (s *Server) status(w http.ResponseWriter, r *http.Request) {
-	st, err := s.Node.Status(r.Context())
+func (c *coin) status(w http.ResponseWriter, r *http.Request) {
+	st, err := c.Node.Status(r.Context())
 	if err != nil {
-		s.fail(w, r, err)
+		c.fail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]interface{}{"block": st.Blockbook, "base": st.Backend})
 }
 
-func (s *Server) block(w http.ResponseWriter, r *http.Request) {
-	s.proxy(w, r, "id", "/api/v2/block/", page(r))
+func (c *coin) block(w http.ResponseWriter, r *http.Request) {
+	c.proxy(w, r, "id", "/api/v2/block/", page(r))
 }
 
-func (s *Server) transaction(w http.ResponseWriter, r *http.Request) {
-	s.proxy(w, r, "id", "/api/v2/tx/", nil)
+func (c *coin) transaction(w http.ResponseWriter, r *http.Request) {
+	c.proxy(w, r, "id", "/api/v2/tx/", nil)
 }
 
-func (s *Server) address(w http.ResponseWriter, r *http.Request) {
+func (c *coin) address(w http.ResponseWriter, r *http.Request) {
 	q := page(r)
 	q.Set("pageSize", bounded(r, "page_size", 50, 1000))
-	s.proxy(w, r, "address", "/api/v2/address/", q)
+	c.proxy(w, r, "address", "/api/v2/address/", q)
 }
 
-func (s *Server) proxy(w http.ResponseWriter, r *http.Request, param, path string, q url.Values) {
-	if body, ok := s.fetch(w, r, param, path, q); ok {
+func (c *coin) proxy(w http.ResponseWriter, r *http.Request, param, path string, q url.Values) {
+	if body, ok := c.fetch(w, r, param, path, q); ok {
 		writeJSON(w, http.StatusOK, body)
 	}
 }
 
-func (s *Server) fetch(w http.ResponseWriter, r *http.Request, param, path string, q url.Values) (json.RawMessage, bool) {
+func (c *coin) fetch(w http.ResponseWriter, r *http.Request, param, path string, q url.Values) (json.RawMessage, bool) {
 	id := chi.URLParam(r, param)
 	if !safeID.MatchString(id) {
 		writeError(w, http.StatusBadRequest, "invalid "+param)
 		return nil, false
 	}
-	body, err := s.Node.Raw(r.Context(), path+id, q)
+	body, err := c.Node.Raw(r.Context(), path+id, q)
 	if err != nil {
-		s.fail(w, r, err)
+		c.fail(w, r, err)
 		return nil, false
 	}
 	return body, true
@@ -66,15 +66,15 @@ type balanceItem struct {
 	Sent     decimal.Decimal `json:"sent"`
 }
 
-func (s *Server) balance(w http.ResponseWriter, r *http.Request) {
+func (c *coin) balance(w http.ResponseWriter, r *http.Request) {
 	q := url.Values{"fiatcurrency": {"usd"}, "groupBy": {"1"}}
-	body, ok := s.fetch(w, r, "address", "/api/v2/balancehistory/", q)
+	body, ok := c.fetch(w, r, "address", "/api/v2/balancehistory/", q)
 	if !ok {
 		return
 	}
 	history := []balanceItem{}
 	if err := json.Unmarshal(body, &history); err != nil {
-		s.fail(w, r, err)
+		c.fail(w, r, err)
 		return
 	}
 	var received, sent decimal.Decimal
@@ -86,8 +86,8 @@ func (s *Server) balance(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) utxos(w http.ResponseWriter, r *http.Request) {
-	body, ok := s.fetch(w, r, "address", "/api/v2/utxo/", url.Values{"confirmed": {"true"}})
+func (c *coin) utxos(w http.ResponseWriter, r *http.Request) {
+	body, ok := c.fetch(w, r, "address", "/api/v2/utxo/", url.Values{"confirmed": {"true"}})
 	if !ok {
 		return
 	}
@@ -98,7 +98,7 @@ func (s *Server) utxos(w http.ResponseWriter, r *http.Request) {
 		Height int             `json:"height"`
 	}{}
 	if err := json.Unmarshal(body, &items); err != nil {
-		s.fail(w, r, err)
+		c.fail(w, r, err)
 		return
 	}
 	var total decimal.Decimal
@@ -108,13 +108,13 @@ func (s *Server) utxos(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{"balance": total, "history": items})
 }
 
-func (s *Server) tickers(w http.ResponseWriter, r *http.Request) {
+func (c *coin) tickers(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	currency := q.Get("currency")
 	if currency == "" {
 		currency = "usd"
 	}
-	at := s.Now().Add(-30 * time.Minute)
+	at := c.Now().Add(-30 * time.Minute)
 	if q.Get("date") != "" {
 		t, err := parseTime(q, "date")
 		if err != nil {
@@ -123,20 +123,20 @@ func (s *Server) tickers(w http.ResponseWriter, r *http.Request) {
 		}
 		at = t
 	}
-	body, err := s.Node.Raw(r.Context(), "/api/v2/tickers/",
+	body, err := c.Node.Raw(r.Context(), "/api/v2/tickers/",
 		url.Values{"currency": {currency}, "timestamp": {strconv.FormatInt(at.Unix(), 10)}})
 	if err != nil {
-		s.fail(w, r, err)
+		c.fail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, body)
 }
 
-func (s *Server) wallet(w http.ResponseWriter, r *http.Request) {
+func (c *coin) wallet(w http.ResponseWriter, r *http.Request) {
 	addr := chi.URLParam(r, "address")
-	tags, err := s.Store.Tags(r.Context(), []string{addr})
+	tags, err := c.Store.Tags(r.Context(), []string{addr})
 	if err != nil {
-		s.fail(w, r, err)
+		c.fail(w, r, err)
 		return
 	}
 	tag, known := tags[addr]

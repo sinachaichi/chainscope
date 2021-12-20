@@ -65,8 +65,23 @@ type Tx struct {
 	Fees        sats   `json:"fees"`
 }
 
-// Amount is the total output value.
-func (t Tx) Amount() chain.Sats { return chain.Sats(t.Value) }
+// LiveTx is a transaction event. Its value is in the smallest unit of the coin.
+type LiveTx struct {
+	TxID      string          `json:"txid"`
+	Vin       []Party         `json:"vin"`
+	Vout      []Party         `json:"vout"`
+	BlockTime int64           `json:"blockTime"`
+	Value     decimal.Decimal `json:"value"`
+}
+
+// Party is one side of a transaction event.
+type Party struct {
+	Addresses []string `json:"addresses"`
+	IsAddress bool     `json:"isAddress"`
+}
+
+// Address is the owner, or empty when there is no single one.
+func (p Party) Address() string { return single(p.IsAddress, p.Addresses) }
 
 // Vin is a transaction input. TxID is only set by the transaction endpoint.
 type Vin struct {

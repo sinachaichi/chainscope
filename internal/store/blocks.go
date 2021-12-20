@@ -12,7 +12,6 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/sinachaichi/chainscope/internal/chain"
-	"github.com/sinachaichi/chainscope/internal/metric"
 )
 
 // UndoDepth is the longest reorg that can be rolled back.
@@ -212,13 +211,7 @@ func (s *Store) RollbackBlock(ctx context.Context, b chain.Block) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM blocks WHERE height = $1`, b.Height); err != nil {
 			return err
 		}
-		for _, f := range metric.Rolled {
-			if _, err := tx.Exec(ctx, `UPDATE rollup_state SET next_time = least(next_time, $2) WHERE frame = $1`,
-				string(f), f.Start(b.Time)); err != nil {
-				return err
-			}
-		}
-		return nil
+		return s.reopenBuckets(ctx, tx, b.Time)
 	})
 }
 

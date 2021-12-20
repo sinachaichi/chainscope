@@ -11,6 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/sinachaichi/chainscope/internal/blockbook"
+	"github.com/sinachaichi/chainscope/internal/metric"
 )
 
 const (
@@ -38,15 +39,17 @@ type Tagger interface {
 
 // Publisher sends a message to every API process.
 type Publisher interface {
-	Publish(ctx context.Context, topic Topic, msg []byte) error
+	Publish(ctx context.Context, feed Feed, msg []byte) error
 }
 
 // Relay copies events from the node to the bus.
 type Relay struct {
+	Asset    metric.Asset
+	Decimals int32 // of the smallest unit
 	URL      string
 	Tags     Tagger
 	Bus      Publisher
-	WhaleMin decimal.Decimal // in BTC
+	WhaleMin decimal.Decimal // in whole coins
 	Log      *zap.Logger
 }
 
@@ -151,7 +154,7 @@ func (r *Relay) handle(ctx context.Context, body []byte) error {
 		return nil
 	}
 
-	msg := Message{Command: topic, Status: 200, Timestamp: time.Now().Unix()}
+	msg := Message{Asset: r.Asset, Command: topic, Status: 200, Timestamp: time.Now().Unix()}
 	if topic == Transactions {
 		tr, err := r.transfer(ctx, in.Data)
 		if err != nil || tr == nil {
@@ -165,12 +168,12 @@ func (r *Relay) handle(ctx context.Context, body []byte) error {
 	if err != nil {
 		return err
 	}
-	return r.Bus.Publish(ctx, topic, out)
+	return r.Bus.Publish(ctx, Feed{r.Asset, topic}, out)
 }
 
 // transfer keeps transactions that are large or touch a tagged wallet.
 func (r *Relay) transfer(ctx context.Context, data []byte) (*Transfer, error) {
-	var tx blockbook.Tx
+	var tx blockbook.LiveTx
 	if err := json.Unmarshal(data, &tx); err != nil {
 		return nil, err
 	}
@@ -189,7 +192,7 @@ func (r *Relay) transfer(ctx context.Context, data []byte) (*Transfer, error) {
 	if err != nil {
 		return nil, err
 	}
-	value := tx.Amount().BTC()
+	value := tx.Value.Shift(-r.Decimals)
 	if len(tags) == 0 && value.LessThan(r.WhaleMin) {
 		return nil, nil
 	}

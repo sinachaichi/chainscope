@@ -76,4 +76,13 @@ var migrations = []string{
 		address text PRIMARY KEY,
 		tag     text NOT NULL
 	);`,
+
+	`ALTER TABLE series ADD COLUMN asset text NOT NULL DEFAULT 'btc';
+	ALTER TABLE series ALTER COLUMN asset DROP DEFAULT;
+	ALTER TABLE series DROP CONSTRAINT series_pkey;
+	ALTER TABLE series ADD PRIMARY KEY (asset, frame, metric, time);
+	ALTER TABLE rollup_state ADD COLUMN asset text NOT NULL DEFAULT 'btc';
+	ALTER TABLE rollup_state ALTER COLUMN asset DROP DEFAULT;
+	ALTER TABLE rollup_state DROP CONSTRAINT rollup_state_pkey;
+	ALTER TABLE rollup_state ADD PRIMARY KEY (asset, frame);`,
 }

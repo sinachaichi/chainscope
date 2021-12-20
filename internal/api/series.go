@@ -20,11 +20,11 @@ const (
 	freeDelay    = 365 * 24 * time.Hour
 )
 
-func (s *Server) series(free bool) http.HandlerFunc {
+func (c *coin) series(free bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		m, ok := metric.Find(chi.URLParam(r, "metric"))
+		m, ok := c.find(chi.URLParam(r, "metric"))
 		if !ok {
-			writeError(w, http.StatusNotFound, "unknown metric, see /bitcoin/api/metrics")
+			writeError(w, http.StatusNotFound, "unknown metric, see /"+c.Path+"/api/metrics")
 			return
 		}
 		q := r.URL.Query()
@@ -43,19 +43,19 @@ func (s *Server) series(free bool) http.HandlerFunc {
 			return
 		}
 		if free {
-			if edge := s.Now().Add(-freeDelay); sel.Before.IsZero() || sel.Before.After(edge) {
+			if edge := c.Now().Add(-freeDelay); sel.Before.IsZero() || sel.Before.After(edge) {
 				sel.Before = edge
 			}
 		}
 
 		var points []store.Point
 		if frame == metric.FrameBlock {
-			points, err = s.Store.BlockSeries(r.Context(), m, sel)
+			points, err = c.Asset.Series.BlockSeries(r.Context(), m.Name, sel)
 		} else {
-			points, err = s.Store.Series(r.Context(), frame, m.Name, sel)
+			points, err = c.Asset.Series.Series(r.Context(), frame, m.Name, sel)
 		}
 		if err != nil {
-			s.fail(w, r, err)
+			c.fail(w, r, err)
 			return
 		}
 		if q.Get("format") == "csv" {
@@ -64,6 +64,15 @@ func (s *Server) series(free bool) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, points)
 	}
+}
+
+func (a Asset) find(name string) (metric.Metric, bool) {
+	for _, m := range a.Metrics {
+		if m.Name == name {
+			return m, true
+		}
+	}
+	return metric.Metric{}, false
 }
 
 func parseQuery(q url.Values) (store.Query, error) {

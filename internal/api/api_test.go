@@ -37,8 +37,8 @@ func (f *fakeStore) Series(_ context.Context, fr metric.Frame, n string, q store
 	return []store.Point{{Time: now, Value: decimal.RequireFromString("1.5")}}, f.err
 }
 
-func (f *fakeStore) BlockSeries(_ context.Context, m metric.Metric, q store.Query) ([]store.Point, error) {
-	f.frame, f.name, f.query = metric.FrameBlock, m.Name, q
+func (f *fakeStore) BlockSeries(_ context.Context, name string, q store.Query) ([]store.Point, error) {
+	f.frame, f.name, f.query = metric.FrameBlock, name, q
 	return []store.Point{}, nil
 }
 
@@ -63,7 +63,8 @@ func (f *fakeNode) Raw(_ context.Context, path string, _ url.Values) (json.RawMe
 
 func setup() (*fakeStore, *fakeNode, http.Handler) {
 	st, node := &fakeStore{}, &fakeNode{}
-	s := &Server{Store: st, Node: node, Socket: http.NotFoundHandler(), Origins: Origins{"https://app.test"},
+	s := &Server{Store: st, Assets: []Asset{{Path: "bitcoin", Title: "Bitcoin", Metrics: metric.All(), Series: st, Node: node, UTXO: true}},
+		Socket: http.NotFoundHandler(), Origins: Origins{"https://app.test"},
 		Log: zap.NewNop(), Now: func() time.Time { return now }}
 	return st, node, s.Handler()
 }

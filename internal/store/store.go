@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v4"
 	"github.com/jackc/pgx/v4/pgxpool"
+
+	"github.com/sinachaichi/chainscope/internal/metric"
 )
 
 // ErrNotFound means the row does not exist.
@@ -16,7 +18,10 @@ var ErrNotFound = errors.New("store: not found")
 const migrateLock = 72616701
 
 // Store is safe for concurrent use.
-type Store struct{ db *pgxpool.Pool }
+type Store struct {
+	db    *pgxpool.Pool
+	asset metric.Asset
+}
 
 // Open connects to the database.
 func Open(ctx context.Context, url string) (*Store, error) {
@@ -24,8 +29,11 @@ func Open(ctx context.Context, url string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)
 	}
-	return &Store{db: db}, nil
+	return &Store{db: db, asset: metric.Bitcoin}, nil
 }
+
+// For returns a store for the series of another asset on the same connections.
+func (s *Store) For(a metric.Asset) *Store { return &Store{db: s.db, asset: a} }
 
 // Close releases the connections.
 func (s *Store) Close() { s.db.Close() }

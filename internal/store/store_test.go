@@ -101,6 +101,10 @@ func TestSeries(t *testing.T) {
 	assert.Equal(t, "2.5", ps[0].Value.String())
 	assert.Equal(t, "1.5", ps[1].Value.String())
 
+	other, err := s.For(metric.Ethereum).Series(ctx, metric.FrameDay, "price", Query{Limit: 10})
+	require.NoError(t, err)
+	assert.Empty(t, other, "assets must not share series")
+
 	avg, count, err := s.Average(ctx, metric.FrameDay, "price", day, day.AddDate(0, 0, 3))
 	require.NoError(t, err)
 	assert.EqualValues(t, 3, count)
@@ -116,8 +120,7 @@ func TestBlockSeriesAfterPrune(t *testing.T) {
 	n, err := s.PruneAddressLists(ctx, at.AddDate(0, 0, 9))
 	require.NoError(t, err)
 	assert.EqualValues(t, 1, n)
-	m, _ := metric.Find("active_address_count")
-	ps, err := s.BlockSeries(ctx, m, Query{Limit: 10})
+	ps, err := s.BlockSeries(ctx, "active_address_count", Query{Limit: 10})
 	require.NoError(t, err)
 	require.Len(t, ps, 2)
 	assert.Equal(t, "2", ps[0].Value.String())

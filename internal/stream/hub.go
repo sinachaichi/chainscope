@@ -7,6 +7,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"github.com/sinachaichi/chainscope/internal/metric"
 	"github.com/sinachaichi/chainscope/internal/telemetry"
 )
 
@@ -33,7 +34,7 @@ var methods = map[string]struct {
 // Hub tracks the clients of this process.
 type Hub struct {
 	mu       sync.RWMutex
-	clients  map[*client]map[Topic]bool
+	clients  map[*client]map[Feed]bool
 	upgrader websocket.Upgrader
 }
 
@@ -45,17 +46,17 @@ type client struct {
 // NewHub accepts connections for which allow returns true.
 func NewHub(allow func(*http.Request) bool) *Hub {
 	return &Hub{
-		clients:  map[*client]map[Topic]bool{},
+		clients:  map[*client]map[Feed]bool{},
 		upgrader: websocket.Upgrader{CheckOrigin: allow},
 	}
 }
 
-// Broadcast sends msg to the subscribers of topic. Slow clients are dropped.
-func (h *Hub) Broadcast(topic Topic, msg []byte) {
+// Broadcast sends msg to the subscribers of feed. Slow clients are dropped.
+func (h *Hub) Broadcast(feed Feed, msg []byte) {
 	var slow []*client
 	h.mu.RLock()
-	for c, topics := range h.clients {
-		if !topics[topic] {
+	for c, feeds := range h.clients {
+		if !feeds[feed] {
 			continue
 		}
 		select {
@@ -91,7 +92,7 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	c := &client{conn: conn, send: make(chan []byte, sendBuffer)}
 	h.mu.Lock()
-	h.clients[c] = map[Topic]bool{}
+	h.clients[c] = map[Feed]bool{}
 	h.mu.Unlock()
 	telemetry.SocketClients.Inc()
 	go c.write()
@@ -118,18 +119,24 @@ func (h *Hub) read(c *client) {
 	for {
 		var req struct {
 			Method string `json:"method"`
+			Params struct {
+				Asset string `json:"asset"`
+			} `json:"params"`
 		}
 		if err := c.conn.ReadJSON(&req); err != nil {
 			return
 		}
 		_ = alive("")
-		if m, ok := methods[req.Method]; ok {
-			h.mu.Lock()
-			if topics := h.clients[c]; topics != nil {
-				topics[m.topic] = m.on
-			}
-			h.mu.Unlock()
+		m, ok := methods[req.Method]
+		asset, err := metric.ParseAsset(req.Params.Asset)
+		if !ok || err != nil {
+			continue
 		}
+		h.mu.Lock()
+		if feeds := h.clients[c]; feeds != nil {
+			feeds[Feed{asset, m.topic}] = m.on
+		}
+		h.mu.Unlock()
 	}
 }
 

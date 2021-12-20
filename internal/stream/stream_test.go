@@ -15,6 +15,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
+
+	"github.com/sinachaichi/chainscope/internal/metric"
 )
 
 type tagMap map[string]string
@@ -30,14 +32,14 @@ func (m tagMap) Tags(_ context.Context, addrs []string) (map[string]string, erro
 }
 
 type published struct {
-	topic Topic
-	msg   string
+	feed Feed
+	msg  string
 }
 
 type memBus struct{ sent []published }
 
-func (b *memBus) Publish(_ context.Context, t Topic, msg []byte) error {
-	b.sent = append(b.sent, published{t, string(msg)})
+func (b *memBus) Publish(_ context.Context, f Feed, msg []byte) error {
+	b.sent = append(b.sent, published{f, string(msg)})
 	return nil
 }
 
@@ -49,7 +51,7 @@ func tx(value, from, to string) string {
 
 func TestRelayFiltersTransactions(t *testing.T) {
 	bus := &memBus{}
-	r := Relay{Tags: tagMap{"b1": "Binance"}, Bus: bus, WhaleMin: decimal.New(1, 0), Log: zap.NewNop()}
+	r := Relay{Asset: metric.Bitcoin, Decimals: 8, Tags: tagMap{"b1": "Binance"}, Bus: bus, WhaleMin: decimal.New(1, 0), Log: zap.NewNop()}
 	for _, body := range []string{
 		`{"id":"1","data":{"subscribed":true}}`,
 		`{"id":"ping","data":{}}`,
@@ -71,6 +73,16 @@ func TestRelayFiltersTransactions(t *testing.T) {
 	assert.Equal(t, "block_list", block["command"])
 	assert.NotContains(t, block, "from")
 	assert.Error(t, r.handle(context.Background(), []byte(`{"id":"1","data":{"error":{"message":"no"}}}`)))
+}
+
+func TestRelayReadsWei(t *testing.T) {
+	bus := &memBus{}
+	r := Relay{Asset: metric.Ethereum, Decimals: 18, Tags: tagMap{}, Bus: bus, WhaleMin: decimal.New(100, 0), Log: zap.NewNop()}
+	require.NoError(t, r.handle(context.Background(), []byte(tx("99000000000000000000", "x", "y"))))
+	require.NoError(t, r.handle(context.Background(), []byte(tx("250500000000000000000", "x", "y"))))
+	require.Len(t, bus.sent, 1)
+	assert.Equal(t, Feed{metric.Ethereum, Transactions}, bus.sent[0].feed)
+	assert.Contains(t, bus.sent[0].msg, `"value":"250.5"`)
 }
 
 func TestBusToClient(t *testing.T) {
@@ -96,8 +108,8 @@ func TestBusToClient(t *testing.T) {
 	// Subscriptions are asynchronous, so publish until one arrives.
 	go func() {
 		for ctx.Err() == nil {
-			_ = bus.Publish(ctx, Tickers, []byte("ticker"))
-			_ = bus.Publish(ctx, Blocks, []byte("block"))
+			_ = bus.Publish(ctx, Feed{metric.Ethereum, Blocks}, []byte("eth block"))
+			_ = bus.Publish(ctx, Feed{metric.Bitcoin, Blocks}, []byte("block"))
 			time.Sleep(10 * time.Millisecond)
 		}
 	}()
@@ -108,11 +120,11 @@ func TestBusToClient(t *testing.T) {
 }
 
 func TestSlowClientIsDropped(t *testing.T) {
-	hub := NewHub(nil)
+	hub, feed := NewHub(nil), Feed{metric.Bitcoin, Blocks}
 	c := &client{send: make(chan []byte, 1)}
-	hub.clients[c] = map[Topic]bool{Blocks: true}
-	hub.Broadcast(Blocks, nil)
+	hub.clients[c] = map[Feed]bool{feed: true}
+	hub.Broadcast(feed, nil)
 	assert.Len(t, hub.clients, 1)
-	hub.Broadcast(Blocks, nil)
+	hub.Broadcast(feed, nil)
 	assert.Empty(t, hub.clients)
 }

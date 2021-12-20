@@ -19,7 +19,7 @@ func syncChain(ctx context.Context, a *app, _ []string) error {
 		Node: node, Source: blockbook.NewReader(node, prices), Ledger: a.store, Cache: prices,
 		Confirmations: a.cfg.Confirmations, Log: a.log,
 	}
-	series := &rollup.Runner{Store: a.store, Lag: a.cfg.RollupLag, Log: a.log}
+	series := &rollup.Runner{Store: a.store, Chain: rollup.Bitcoin{BitcoinBlocks: a.store}, Lag: a.cfg.RollupLag, Log: a.log}
 
 	for ctx.Err() == nil {
 		more, err := blocks.Step(ctx)
