@@ -36,7 +36,7 @@ func NewPrices(s PriceStore, t Ticker) *Prices {
 }
 
 // BlockPrice tries the stored block, the node, the imported history and
-// the previous block. It is zero before bitcoin had a price.
+// the previous block. It is zero before the coin had a price.
 func (p *Prices) BlockPrice(ctx context.Context, height int, t time.Time) (decimal.Decimal, error) {
 	if v, ok := p.cache.Get(height); ok {
 		return v.(decimal.Decimal), nil

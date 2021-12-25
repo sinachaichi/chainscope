@@ -85,4 +85,50 @@ var migrations = []string{
 	ALTER TABLE rollup_state ALTER COLUMN asset DROP DEFAULT;
 	ALTER TABLE rollup_state DROP CONSTRAINT rollup_state_pkey;
 	ALTER TABLE rollup_state ADD PRIMARY KEY (asset, frame);`,
+
+	`CREATE TABLE eth_blocks (
+		height          integer PRIMARY KEY,
+		hash            text NOT NULL,
+		prev_hash       text NOT NULL,
+		time            timestamptz NOT NULL,
+		interval_sec    bigint NOT NULL,
+		size            bigint NOT NULL,
+		difficulty      numeric NOT NULL,
+		price           numeric NOT NULL,
+		tx_count        integer NOT NULL,
+		failed_txs      integer NOT NULL,
+		creations       integer NOT NULL,
+		token_transfers integer NOT NULL,
+		volume          numeric NOT NULL,
+		large_tx_count  integer NOT NULL,
+		large_tx_value  numeric NOT NULL,
+		gas_used        bigint NOT NULL,
+		gas_limit       bigint NOT NULL,
+		base_fee        numeric NOT NULL,
+		fees            numeric NOT NULL,
+		burned          numeric NOT NULL,
+		issued          numeric NOT NULL,
+		uncles          integer NOT NULL,
+		supply          numeric NOT NULL,
+		senders         text[],
+		receivers       text[],
+		sender_count    integer NOT NULL,
+		receiver_count  integer NOT NULL,
+		active_count    integer NOT NULL,
+		new_addresses   integer NOT NULL,
+		thermo_cap      numeric NOT NULL,
+		cohort_counts   bigint[] NOT NULL,
+		cohort_supply   numeric[] NOT NULL
+	);
+	CREATE INDEX eth_blocks_time_idx ON eth_blocks (time, height);
+	CREATE TABLE eth_addresses (
+		address text PRIMARY KEY,
+		balance numeric NOT NULL
+	);
+	CREATE TABLE eth_block_undo (
+		height    integer PRIMARY KEY REFERENCES eth_blocks ON DELETE CASCADE,
+		addresses text[] NOT NULL,
+		balances  numeric[] NOT NULL,
+		known     boolean[] NOT NULL
+	);`,
 }
