@@ -180,12 +180,12 @@ func (r *Relay) transfer(ctx context.Context, data []byte) (*Transfer, error) {
 	var from, to []string
 	for _, in := range tx.Vin {
 		if a := in.Address(); a != "" {
-			from = append(from, a)
+			from = append(from, metric.CanonicalAddress(a))
 		}
 	}
 	for _, out := range tx.Vout {
 		if a := out.Address(); a != "" {
-			to = append(to, a)
+			to = append(to, metric.CanonicalAddress(a))
 		}
 	}
 	tags, err := r.Tags.Tags(ctx, append(append([]string{}, from...), to...))

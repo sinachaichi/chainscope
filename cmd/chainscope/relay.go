@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 
 	"github.com/shopspring/decimal"
 
@@ -9,9 +10,20 @@ import (
 	"github.com/sinachaichi/chainscope/internal/stream"
 )
 
-func relay(ctx context.Context, a *app, _ []string) error {
-	min, err := decimal.NewFromString(a.cfg.WhaleMinBTC)
+func relay(ctx context.Context, a *app, args []string) error {
+	asset, err := a.parseAsset("relay", args)
 	if err != nil {
+		return err
+	}
+	r := &stream.Relay{Asset: asset, Decimals: 8, URL: a.cfg.BlockbookWSURL, Tags: a.store, Log: a.log}
+	whale := a.cfg.WhaleMinBTC
+	if asset == metric.Ethereum {
+		r.Decimals, r.URL, whale = 18, a.cfg.EthBlockbookWSURL, a.cfg.WhaleMinETH
+		if r.URL == "" {
+			return errors.New("ETH_BLOCKBOOK_WS_URL is not set")
+		}
+	}
+	if r.WhaleMin, err = decimal.NewFromString(whale); err != nil {
 		return err
 	}
 	bus, err := stream.OpenBus(a.cfg.RedisURL)
@@ -19,6 +31,6 @@ func relay(ctx context.Context, a *app, _ []string) error {
 		return err
 	}
 	defer bus.Close()
-	r := &stream.Relay{Asset: metric.Bitcoin, Decimals: 8, URL: a.cfg.BlockbookWSURL, Tags: a.store, Bus: bus, WhaleMin: min, Log: a.log}
+	r.Bus = bus
 	return r.Run(ctx)
 }

@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"go.uber.org/zap"
+
+	"github.com/sinachaichi/chainscope/internal/metric"
 )
 
 func tags(ctx context.Context, a *app, args []string) error {
@@ -41,7 +43,7 @@ func tags(ctx context.Context, a *app, args []string) error {
 		if len(rec) < 2 {
 			return fmt.Errorf("line %d: need address and tag", line)
 		}
-		list[strings.TrimSpace(rec[0])] = strings.TrimSpace(rec[1])
+		list[metric.CanonicalAddress(strings.TrimSpace(rec[0]))] = strings.TrimSpace(rec[1])
 	}
 	if len(list) == 0 {
 		return errors.New("the file has no wallets, nothing was changed")

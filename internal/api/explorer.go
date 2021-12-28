@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/shopspring/decimal"
 
+	"github.com/sinachaichi/chainscope/internal/metric"
 	"github.com/sinachaichi/chainscope/internal/stream"
 )
 
@@ -134,12 +135,13 @@ func (c *coin) tickers(w http.ResponseWriter, r *http.Request) {
 
 func (c *coin) wallet(w http.ResponseWriter, r *http.Request) {
 	addr := chi.URLParam(r, "address")
-	tags, err := c.Store.Tags(r.Context(), []string{addr})
+	key := metric.CanonicalAddress(addr)
+	tags, err := c.Store.Tags(r.Context(), []string{key})
 	if err != nil {
 		c.fail(w, r, err)
 		return
 	}
-	tag, known := tags[addr]
+	tag, known := tags[key]
 	if !known {
 		tag = stream.UnknownWallet
 	}

@@ -8,6 +8,10 @@ x-app: &app
     REDIS_URL: redis://redis:6379/1
     BLOCKBOOK_URL: ${BLOCKBOOK_URL:-http://host.docker.internal:9130}
     BLOCKBOOK_WS_URL: ${BLOCKBOOK_WS_URL:-ws://host.docker.internal:9130/websocket}
+    ETH_BLOCKBOOK_URL: ${ETH_BLOCKBOOK_URL:-}
+    ETH_BLOCKBOOK_WS_URL: ${ETH_BLOCKBOOK_WS_URL:-}
+    ETH_RPC_URL: ${ETH_RPC_URL:-}
+    ETH_TRACE: ${ETH_TRACE:-true}
     GLASSNODE_API_KEY: ${GLASSNODE_API_KEY:-}
   extra_hosts:
     - host.docker.internal:host-gateway
@@ -45,6 +49,16 @@ services:
   relay:
     <<: *app
     command: relay
+
+  sync-eth:
+    <<: *app
+    command: sync -asset eth
+    profiles: [ethereum]
+
+  relay-eth:
+    <<: *app
+    command: relay -asset eth
+    profiles: [ethereum]
 
 volumes:
   postgres:

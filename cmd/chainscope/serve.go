@@ -9,6 +9,7 @@ import (
 
 	"github.com/sinachaichi/chainscope/internal/api"
 	"github.com/sinachaichi/chainscope/internal/blockbook"
+	"github.com/sinachaichi/chainscope/internal/ethereum"
 	"github.com/sinachaichi/chainscope/internal/metric"
 	"github.com/sinachaichi/chainscope/internal/stream"
 )
@@ -23,12 +24,19 @@ func serve(ctx context.Context, a *app, _ []string) error {
 	hub := stream.NewHub(origins.Allowed)
 	go bus.Listen(ctx, hub.Broadcast)
 
+	assets := []api.Asset{{
+		Path: "bitcoin", Title: "Bitcoin", Metrics: metric.All(), Series: a.store, UTXO: true,
+		Node: blockbook.NewClient(a.cfg.BlockbookURL, a.cfg.BlockbookLimit),
+	}}
+	if a.cfg.EthBlockbookURL != "" {
+		assets = append(assets, api.Asset{
+			Path: "ethereum", Title: "Ethereum", Metrics: ethereum.Metrics(), Series: a.store.Ethereum(),
+			Node: blockbook.NewClient(a.cfg.EthBlockbookURL, a.cfg.BlockbookLimit),
+		})
+	}
 	s := &api.Server{
-		Store: a.store,
-		Assets: []api.Asset{{
-			Path: "bitcoin", Title: "Bitcoin", Metrics: metric.All(), Series: a.store, UTXO: true,
-			Node: blockbook.NewClient(a.cfg.BlockbookURL, a.cfg.BlockbookLimit),
-		}},
+		Store:   a.store,
+		Assets:  assets,
 		Socket:  hub,
 		Origins: origins,
 		Log:     a.log,

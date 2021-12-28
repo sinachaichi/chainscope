@@ -14,6 +14,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/sinachaichi/chainscope/internal/config"
+	"github.com/sinachaichi/chainscope/internal/metric"
 	"github.com/sinachaichi/chainscope/internal/store"
 	"github.com/sinachaichi/chainscope/internal/telemetry"
 )
@@ -84,6 +85,20 @@ func run(ctx context.Context, args []string) error {
 	}
 	defer st.Close()
 	return cmd.run(ctx, &app{cfg: cfg, log: log, store: st}, args[1:])
+}
+
+func assetFlag(fs *flag.FlagSet) *string {
+	return fs.String("asset", string(metric.Bitcoin), "btc or eth")
+}
+
+// parseAsset reads the flags of a command that only has -asset.
+func (a *app) parseAsset(name string, args []string) (metric.Asset, error) {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	coin := assetFlag(fs)
+	if err := fs.Parse(args); err != nil {
+		return "", err
+	}
+	return metric.ParseAsset(*coin)
 }
 
 func usage() {

@@ -17,10 +17,10 @@ var (
 		Name: "chainscope_http_request_duration_seconds",
 		Help: "Request latency by route and status.",
 	}, []string{"route", "status"})
-	StoredHeight = promauto.NewGauge(prometheus.GaugeOpts{
+	StoredHeight = promauto.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "chainscope_stored_height",
 		Help: "Height of the last stored block.",
-	})
+	}, []string{"asset"})
 	SocketClients = promauto.NewGauge(prometheus.GaugeOpts{
 		Name: "chainscope_socket_clients",
 		Help: "Connected WebSocket clients.",

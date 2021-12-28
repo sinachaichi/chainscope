@@ -27,14 +27,16 @@ func TestLoadDefaults(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, ":7070", c.HTTPAddr)
 	assert.Equal(t, 10*time.Second, c.PollInterval)
+	assert.True(t, c.EthTrace)
+	assert.Empty(t, c.EthBlockbookURL)
 	assert.Equal(t, []string{"*"}, c.AllowedOrigins)
 }
 
 func TestLoadReportsEveryError(t *testing.T) {
-	defer set(t, map[string]string{"DATABASE_URL": "", "POLL_INTERVAL": "soon", "CONFIRMATIONS": "x"})()
+	defer set(t, map[string]string{"DATABASE_URL": "", "POLL_INTERVAL": "soon", "CONFIRMATIONS": "x", "ETH_TRACE": "maybe"})()
 	_, err := Load()
 	require.Error(t, err)
-	for _, key := range []string{"DATABASE_URL", "POLL_INTERVAL", "CONFIRMATIONS"} {
+	for _, key := range []string{"DATABASE_URL", "POLL_INTERVAL", "CONFIRMATIONS", "ETH_TRACE"} {
 		assert.Contains(t, err.Error(), key)
 	}
 }

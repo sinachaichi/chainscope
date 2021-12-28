@@ -1,6 +1,9 @@
 package metric
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // Asset is a coin with its own chain and series.
 type Asset string
@@ -20,4 +23,12 @@ func ParseAsset(s string) (Asset, error) {
 		return a, nil
 	}
 	return "", fmt.Errorf("unknown asset %q, use btc or eth", s)
+}
+
+// CanonicalAddress lowers 0x addresses, whose case is only a checksum.
+func CanonicalAddress(a string) string {
+	if strings.HasPrefix(a, "0x") || strings.HasPrefix(a, "0X") {
+		return strings.ToLower(a)
+	}
+	return a
 }

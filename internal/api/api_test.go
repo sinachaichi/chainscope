@@ -16,6 +16,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/sinachaichi/chainscope/internal/blockbook"
+	"github.com/sinachaichi/chainscope/internal/ethereum"
 	"github.com/sinachaichi/chainscope/internal/metric"
 	"github.com/sinachaichi/chainscope/internal/store"
 )
@@ -63,7 +64,9 @@ func (f *fakeNode) Raw(_ context.Context, path string, _ url.Values) (json.RawMe
 
 func setup() (*fakeStore, *fakeNode, http.Handler) {
 	st, node := &fakeStore{}, &fakeNode{}
-	s := &Server{Store: st, Assets: []Asset{{Path: "bitcoin", Title: "Bitcoin", Metrics: metric.All(), Series: st, Node: node, UTXO: true}},
+	s := &Server{Store: st, Assets: []Asset{
+		{Path: "bitcoin", Title: "Bitcoin", Metrics: metric.All(), Series: st, Node: node, UTXO: true},
+		{Path: "ethereum", Title: "Ethereum", Metrics: ethereum.Metrics(), Series: st, Node: node}},
 		Socket: http.NotFoundHandler(), Origins: Origins{"https://app.test"},
 		Log: zap.NewNop(), Now: func() time.Time { return now }}
 	return st, node, s.Handler()
@@ -85,6 +88,16 @@ func TestKeys(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, get(h, "/bitcoin/api/price", "bad").Code)
 	assert.Equal(t, http.StatusOK, get(h, "/bitcoin/api/price", "good").Code)
 	assert.Equal(t, http.StatusOK, get(h, "/bitcoin/api/metrics", "").Code)
+}
+
+func TestAssetsHaveTheirOwnRoutes(t *testing.T) {
+	st, _, h := setup()
+	assert.Equal(t, http.StatusOK, get(h, "/ethereum/api/gas_used_sum", "good").Code)
+	assert.Equal(t, "gas_used_sum", st.name)
+	assert.Equal(t, http.StatusNotFound, get(h, "/bitcoin/api/gas_used_sum", "good").Code)
+	assert.Equal(t, http.StatusNotFound, get(h, "/ethereum/api/sopr", "good").Code)
+	assert.NotEqual(t, http.StatusNotFound, get(h, "/bitcoin/api/utxos/a1", "good").Code)
+	assert.Equal(t, http.StatusNotFound, get(h, "/ethereum/api/utxos/a1", "good").Code)
 }
 
 func TestSeries(t *testing.T) {
