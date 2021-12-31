@@ -153,6 +153,26 @@ methods are `subscribeNewBlock` and `subscribeFiatRates`, and each has an
 `unsubscribe` form. Add `"params": {"asset": "eth"}` for Ethereum. A transaction is sent when it moves at least
 `WHALE_MIN_BTC` or `WHALE_MIN_ETH`, or touches a tagged wallet.
 
+## History
+
+Chainscope started as a Python project: Django REST Framework for the API,
+Celery for the periodic jobs and Django Channels for the live events.
+
+Python became the limit as the work grew, mainly because of the GIL. Only one
+thread of a process can run Python code at a time, so decoding blocks and
+computing metrics could not use all CPU cores from threads. The way around it
+was more worker processes, which costs memory and adds moving parts.
+
+The project was continued in Go for these reasons:
+
+- goroutines run on all cores and share memory inside one process
+- reading many blocks, inputs and balances at once is simple and cheap
+- the API, the sync and the relay are one small binary with no runtime to install
+- static types catch mistakes in the amounts and formulas early
+
+The move was a rewrite, not a port. The idea and the metrics stayed, and the
+storage, the sync and the formulas were designed again.
+
 ## Development
 
 ```bash
